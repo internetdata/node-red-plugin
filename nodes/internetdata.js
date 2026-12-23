@@ -4,6 +4,9 @@ const { version } = require('../package.json');
 
 // How many lookups one key makes at once. A Split node can send a thousand messages in the same moment.
 const AT_ONCE = 10;
+// A flow can be holding a visitor's page meanwhile, so a lookup gets this long, twice at most. A list takes longer.
+const TIMEOUT_MS = 5_000;
+const BATCH_TIMEOUT_MS = 30_000;
 
 module.exports = (RED) => {
     /** An API key, and the client every lookup node that uses it shares, its answers included. */
@@ -21,6 +24,8 @@ module.exports = (RED) => {
             const shared = await client;
             return inTurn(() => look(shared));
         };
+        // A redeploy stops the lookups still in line, which would spend the quota for no one.
+        this.on('close', () => inTurn.stop(new Error('the flow was stopped before this lookup')));
     }
     RED.nodes.registerType('internetdata-config', Service, { credentials: { apiKey: { type: 'password' } } });
 
@@ -28,17 +33,22 @@ module.exports = (RED) => {
         if (!Array.isArray(asked)) {
             return (await client.lookup(textOf(asked, 'an IP address'))).raw;
         }
-        const ips = asked.map((ip) => textOf(ip, 'an IP address'));
-        const answers = await client.lookupBatch(ips);
-        // One bad address leaves the rest their answers. All of them failing is the node's own failure.
-        const failures = ips.map((ip) => answers.get(ip)).filter((answer) => answer instanceof Error);
-        if (failures.length > 0 && failures.length === ips.length) {
-            throw failures[0];
-        }
-        return ips.map((ip) => {
-            const answer = answers.get(ip);
-            return answer instanceof Error ? { ip: ip, error: answer.message } : answer.raw;
+        const ips = asked.map((ip) => {
+            try {
+                return textOf(ip, 'an IP address');
+            } catch (err) {
+                return err;
+            }
         });
+        const known = ips.filter((ip) => !(ip instanceof Error));
+        const answers = await client.lookupBatch(known, { timeoutMs: BATCH_TIMEOUT_MS });
+        const found = ips.map((ip) => (ip instanceof Error ? ip : answers.get(ip)));
+        // One bad address leaves the rest their answers. All of them failing is the node's own failure.
+        if (found.length > 0 && found.every((answer) => answer instanceof Error)) {
+            throw found[0];
+        }
+        return found.map((answer, i) =>
+            (answer instanceof Error ? { ip: asked[i], error: answer.message } : answer.raw));
     });
 
     register('internetdata-asn', async (client, asked) => {
@@ -57,9 +67,15 @@ module.exports = (RED) => {
             RED.nodes.createNode(this, config);
             const service = RED.nodes.getNode(config.service);
             let pending = 0;
+            let closed = false;
+            this.on('close', () => {
+                closed = true;
+            });
+            // After a redeploy the status is the new node's.
+            const say = (status) => closed || this.status(status);
             this.on('input', async (msg, send, done) => {
                 pending++;
-                this.status({ fill: 'blue', shape: 'ring', text: 'looking up' });
+                say({ fill: 'blue', shape: 'ring', text: 'looking up' });
                 try {
                     if (!service) {
                         throw new Error('no InternetData key: choose or add one in the node');
@@ -67,14 +83,17 @@ module.exports = (RED) => {
                     const asked = await valueOf(this, config, msg);
                     const answer = await service.look((client) => look(client, asked));
                     // A copy, since the client keeps the answer and a later node may change the message.
-                    RED.util.setMessageProperty(msg, config.target || 'payload', RED.util.cloneMessage(answer), true);
+                    const target = config.target || 'payload';
+                    if (RED.util.setMessageProperty(msg, target, RED.util.cloneMessage(answer), true) === false) {
+                        throw new Error(`msg.${target} can't take the answer: something on the way to it is no object`);
+                    }
                     pending--;
-                    this.status(pending > 0 ? { fill: 'blue', shape: 'ring', text: 'looking up' } : {});
+                    say(pending > 0 ? { fill: 'blue', shape: 'ring', text: 'looking up' } : {});
                     send(msg);
                     done();
                 } catch (err) {
                     pending--;
-                    this.status({ fill: 'red', shape: 'ring', text: err.message.slice(0, 60) });
+                    say({ fill: 'red', shape: 'ring', text: err.message.slice(0, 60) });
                     done(err);
                 }
             });
@@ -95,6 +114,8 @@ async function clientOf(apiKey, baseUrl) {
     return new InternetData({
         apiKey: apiKey,
         ...(baseUrl ? { baseUrl: baseUrl } : {}),
+        timeoutMs: TIMEOUT_MS,
+        retries: 1,
         fetch: (input, init) => {
             const request = new Request(input, init);
             const sdk = request.headers.get('user-agent');
@@ -112,15 +133,15 @@ function textOf(value, what) {
     return text;
 }
 
-/** Lets `limit` tasks run at once, and the rest wait in line. */
+/** Lets `limit` tasks run at once, and the rest wait in line, until `stop(err)` sends those away. */
 function gate(limit) {
     const waiting = [];
     let running = 0;
-    return async (task) => {
+    const inTurn = async (task) => {
         if (running < limit) {
             running++;
         } else {
-            await new Promise((resolve) => waiting.push(resolve));
+            await new Promise((resolve, reject) => waiting.push({ go: resolve, leave: reject }));
         }
         try {
             return await task();
@@ -129,8 +150,10 @@ function gate(limit) {
             if (next === undefined) {
                 running--;
             } else {
-                next();
+                next.go();
             }
         }
     };
+    inTurn.stop = (err) => waiting.splice(0).forEach((one) => one.leave(err));
+    return inTurn;
 }

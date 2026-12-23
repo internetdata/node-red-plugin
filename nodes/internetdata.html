@@ -48,8 +48,9 @@
     <h3>Outputs</h3>
     <p>The API's answer, as an object. <code>location.country</code>, <code>asn.asn</code>, <code>asn.name</code>,
     <code>hostname</code>, <code>is_tor</code> and <code>is_relay</code> come with a free key. A paid plan adds the
-    city, the company, <code>is_vpn</code>, <code>is_hosting</code>, the proxy flags and more. A field your plan leaves
-    out is absent, never <code>false</code>.</p>
+    city, <code>is_vpn</code>, <code>is_hosting</code> and more, and some add the proxy flags and the company: see the
+    <a href="https://internetdata.io/pricing">pricing page</a>. A field your plan leaves out is absent, never
+    <code>false</code>.</p>
     <p>By default the answer replaces <code>msg.payload</code>. To keep that, set <b>Answer in</b> to something else,
     such as <code>msg.internetdata</code>.</p>
     <h3>Details</h3>
@@ -87,8 +88,8 @@
     <p>An AS number, as <code>15169</code> or <code>AS15169</code>. By default the node reads
     <code>msg.payload</code>.</p>
     <h3>Outputs</h3>
-    <p>The API's answer, as an object: the AS's name, country, registry and allocation date with a free key, and its
-    type, prefixes, peers and upstreams with a paid plan.</p>
+    <p>The API's answer, as an object: the AS's name, country, registry and allocation date with a free key, its type
+    and prefixes with a paid plan, and its peers and upstreams with a paid plan that includes them.</p>
     <p>By default the answer replaces <code>msg.payload</code>. To keep that, set <b>Answer in</b> to something else,
     such as <code>msg.internetdata</code>.</p>
     <h3>Details</h3>

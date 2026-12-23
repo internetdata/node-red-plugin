@@ -25,7 +25,7 @@ createServer(async (req, res) => {
     for await (const chunk of req) {
         body += chunk;
     }
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await new Promise((resolve) => setTimeout(resolve, path === '/45.33.32.99' ? 60_000 : (path.startsWith('/45.41.') ? 300 : 20)));
     running--;
     calls.push({ path: path, agent: req.headers['user-agent'], body: body });
     const send = (status, answer) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(answer));
@@ -37,7 +37,7 @@ createServer(async (req, res) => {
             ? { results: Object.fromEntries(asked.filter((ip) => answers[`/${ip}`]).map((ip) => [ip, answers[`/${ip}`]])),
                 errors: Object.fromEntries(asked.filter((ip) => !answers[`/${ip}`]).map((ip) => [ip, { status: 500, error: 'no answer for this one' }])) }
             : { error: 'POST /batch needs a paid plan' });
-    } else if (path.startsWith('/45.40.')) {
+    } else if (/^\/45\.4[01]\./.test(path)) {
         send(200, lookup(path.slice(1)));
     } else if (answers[path]) {
         send(200, answers[path]);

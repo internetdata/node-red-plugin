@@ -19,10 +19,11 @@ jobs:
         with:
           node-version: '24'
           registry-url: 'https://registry.npmjs.org'
-      - name: The tag names package.json's version
+      - name: The tag names package.json's version, and CHANGELOG.md has its section
         run: |
-          [ "$(jq -r .version package.json)" = "${GITHUB_REF_NAME#v}" ] ||
-            { echo "${GITHUB_REF_NAME} is not package.json's version" >&2; exit 1; }
+          v="${GITHUB_REF_NAME#v}"
+          [ "$(jq -r .version package.json)" = "$v" ] || { echo "${GITHUB_REF_NAME} is not package.json's version" >&2; exit 1; }
+          grep -q "^## ${v} - " CHANGELOG.md || { echo "CHANGELOG.md has no section for ${v}" >&2; exit 1; }
       - run: bash scripts/e2e.sh
       - run: npm publish --access public --provenance
         env:

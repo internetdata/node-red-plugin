@@ -34,7 +34,11 @@ run() {
 module.exports = { flowFile: 'flows.json', credentialSecret: false, uiPort: 1880, httpServerOptions: { 'trust proxy': 'loopback, uniquelocal' }, logging: { console: { level: 'info' } } };
 JS
     echo '{"name":"flows","private":true}' > "$data/package.json"
-    docker run --rm -v "$here:/src:ro" -v "$data:/data" "$node" node /src/scripts/flows.mjs /src/examples /data
+    docker run --rm --detach --network "$network" --network-alias "api-$host" \
+        -v "$here/scripts/stand-in.mjs:/stand-in.mjs:ro" "$node" node /stand-in.mjs > /dev/null
+    # As whoever runs this, so that the next line may open them to Node-RED's own user.
+    docker run --rm --user "$(id -u):$(id -g)" -v "$here:/src:ro" -v "$data:/data" "$node" \
+        node /src/scripts/flows.mjs /src/examples /data "http://api-$host:9001"
     chmod -R a+rwX "$data"
     docker run --rm -v "$data:/data" -w /data --entrypoint npm "nodered/node-red:$tag" \
         install --no-audit --no-fund --ignore-scripts /data/package.tgz > "$data/npm.log" 2>&1 || { cat "$data/npm.log"; return 1; }
@@ -44,8 +48,6 @@ JS
         { docker logs "$network-$host" 2>&1 | tail -30; return 1; }
 }
 
-docker run --rm --detach --network "$network" --network-alias stand-in -v "$here/scripts/stand-in.mjs:/stand-in.mjs:ro" \
-    "$node" node /stand-in.mjs > /dev/null
 runs=()
 for tag in "${tags[@]}" ; do
     run "$tag" > "$work/$tag.log" 2>&1 &

@@ -3,11 +3,11 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const [examples, data] = process.argv.slice(2);
+const [examples, data, api] = process.argv.slice(2);
 const flows = [];
 const keys = {};
 const key = (id, apiKey) => {
-    flows.push({ id: id, type: 'internetdata-config', name: `the ${id} key`, baseUrl: 'http://stand-in:9001' });
+    flows.push({ id: id, type: 'internetdata-config', name: `the ${id} key`, baseUrl: api });
     keys[id] = { apiKey: apiKey };
 };
 readdirSync(examples).forEach((file, i) => {
@@ -44,6 +44,7 @@ route('ip-env', 'ip', 'from-env');
 route('asn', 'asn', 'free');
 route('domain', 'domain', 'free');
 route('beside', 'ip', 'free', { target: 'payload.internetdata' });
+route('beneath', 'ip', 'free', { target: 'payload.ask.internetdata' });
 route('fixed', 'ip', 'free', { property: '8.8.8.8', propertyType: 'str' });
 route('jsonata', 'ip', 'free', { property: '$trim($split(payload.ask, ",")[0])', propertyType: 'jsonata' });
 writeFileSync(join(data, 'flows.json'), JSON.stringify(flows, null, 4));

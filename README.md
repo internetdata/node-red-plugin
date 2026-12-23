@@ -24,8 +24,8 @@ It takes Node-RED 4 or later on Node.js 22 or later.
 
 | Node | Takes | Answers |
 | --- | --- | --- |
-| **ip lookup** | An address, or a list of them on a paid plan | The country, the AS, the hostname, Tor and privacy relays on a free key; the city, the company, VPNs, proxies, hosting and more on a paid plan |
-| **asn lookup** | An AS number, such as `AS15169` | The AS's name, country, registry and allocation date on a free key; its type, prefixes, peers and upstreams on a paid plan |
+| **ip lookup** | An address, or a list of them on a paid plan | The country, the AS, the hostname, Tor and privacy relays on a free key; the city, VPNs, hosting and more on a paid plan, some of which also include the proxies and the company |
+| **asn lookup** | An AS number, such as `AS15169` | The AS's name, country, registry and allocation date on a free key; its type and prefixes on a paid plan, some of which also include its peers and upstreams |
 | **domain lookup** | A domain | Whether it's registered and which DNS records it has on a free key; the records and the networks behind them on a paid plan |
 
 Each reads `msg.payload` and puts the answer in its place. **Look up** and **Answer in** change where, so a message can keep what it had:
@@ -42,7 +42,7 @@ Each reads `msg.payload` and puts the answer in its place. **Look up** and **Ans
 }
 ```
 
-The answer is the API's own JSON, and [its reference](https://docs.internetdata.io/api) lists every field. A field your plan leaves out is absent, never `false`. A [paid plan](https://internetdata.io/pricing?utm_source=readme&utm_medium=referral&utm_campaign=node-red-plugin), at the volume you need, answers the rest.
+The answer is the API's own JSON, and [its reference](https://docs.internetdata.io/api) lists every field. A field your plan leaves out is absent, never `false`. The [pricing page](https://internetdata.io/pricing?utm_source=readme&utm_medium=referral&utm_campaign=node-red-plugin) says which plan answers what, at the volume you need.
 
 A list is one batch, and its answer a list in the same order, where an address that couldn't be looked up has an `error`. When a lookup fails, no message goes on and a **Catch** node gets the error, so catch it where the flow must carry on.
 
@@ -54,9 +54,9 @@ A list is one batch, and its answer a list in the same order, where an address t
 - **Refuse visitors on Tor or a VPN** is the flow in the picture. It serves a page to everyone else, and to a visitor whose lookup failed. Behind a proxy, set `httpServerOptions: { 'trust proxy': 'loopback, uniquelocal' }` in `settings.js`, so `msg.req.ip` is the visitor's address and not the proxy's.
 - **Look up a list of addresses** sends one batch, on a paid plan.
 
-## Costs
+## Costs and failures
 
-Each lookup counts against your organization's quota. The nodes that share a key keep an address's answer for an hour, so asking again within it costs nothing, and make at most ten lookups at once.
+Each lookup counts against your organization's quota. The nodes that share a key keep an address's answer for an hour, so asking again within it costs nothing, and make at most ten lookups at once. A lookup that gets no answer in five seconds is tried once more, and then fails.
 
 Node-RED keeps the key among your flow's credentials, out of what you export. To keep it out of that file too, set it to `${INTERNETDATA_API_KEY}` and give Node-RED that environment variable.
 

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 
 const base = `http://${process.argv[2]}:1880`;
-const api = async () => (await fetch('http://stand-in:9001/calls')).json();
+const api = async () => (await fetch(`http://api-${process.argv[2]}:9001/calls`)).json();
 
 for (let i = 0; ; i++) {
     const nodes = await fetch(`${base}/nodes`, { headers: { accept: 'application/json' } }).then((res) => res.json()).catch(() => []);
@@ -40,6 +40,9 @@ const list = (await ask('ip-paid', ['8.8.8.8', '45.33.32.9', '171.25.193.25', '8
 assert.deepEqual(list.map((one) => [one.ip, one.error ?? one.is_tor]), [['8.8.8.8', false], ['45.33.32.9', 'no answer for this one'], ['171.25.193.25', true], ['8.8.8.8', false]]);
 
 assert.deepEqual((await ask('ip-paid', [])).body, []);
+const gaps = (await ask('ip-paid', ['8.8.8.8', '', null, '171.25.193.25'])).body;
+assert.deepEqual(gaps.map((one) => [one.ip, /holds no IP address/.test(one.error)]), [['8.8.8.8', false], ['', true], [null, true], ['171.25.193.25', false]]);
+assert.match(await failure('beneath', '8.8.8.8'), /msg\.payload\.ask\.internetdata can't take the answer/);
 assert.match(await failure('ip', ['45.33.32.2', '45.33.32.3']), /paid plan/);
 assert.match(await failure('ip', 'nonsense'), /nonsense/);
 assert.match(await failure('ip', undefined), /holds no IP address/);
@@ -61,8 +64,23 @@ assert.deepEqual(await visit('45.33.32.9'), [200, 'Hello!']);
 const before = (await api()).calls.length;
 await Promise.all(Array.from({ length: 80 }, (_, i) => ask('ip', `45.40.1.${(i % 40) + 1}`)));
 const { calls, most } = await api();
-assert.ok(calls.length - before <= 40 && most <= 20, `${calls.length - before} lookups, ${most} at once`);
+assert.ok(calls.length - before === 40 && most <= 10, `${calls.length - before} lookups, ${most} at once`);
 assert.ok(calls.every((call) => /^internetdata-node-red\/\d+\.\d+\.\d+ internetdata-nodejs\/\d/.test(call.agent)), calls[0].agent);
+
+// An API that hangs holds a visitor for two short tries, and not for the SDK's own minute and a half.
+const begun = performance.now();
+assert.deepEqual(await visit('45.33.32.99'), [200, 'Hello!']);
+assert.ok(performance.now() - begun < 13_000, `held for ${Math.round(performance.now() - begun)} ms`);
+
+// A redeploy sends away the lookups still in line, which take nine seconds in all.
+const already = (await api()).calls.length;
+const flood = Array.from({ length: 300 }, (_, i) => ask('ip', `45.41.${i >> 8}.${i & 255}`).catch(() => undefined));
+await new Promise((resolve) => setTimeout(resolve, 150));
+const reload = await fetch(`${base}/flows`, { method: 'POST', headers: { 'node-red-deployment-type': 'reload', 'content-type': 'application/json' }, body: '[]' });
+assert.equal(reload.status, 204);
+await Promise.race([Promise.all(flood), new Promise((resolve) => setTimeout(resolve, 3000))]);
+const spent = (await api()).calls.length - already;
+assert.ok(spent < 200, `${spent} of 300 lookups went out after all`);
 
 const html = await (await fetch(`${base}/nodes`, { headers: { accept: 'text/html' } })).text();
 assert.ok(html.includes('data-help-name="internetdata-ip"'));
@@ -71,3 +89,5 @@ assert.equal((await fetch(`${base}/icons/@internetdata/node-red-internetdata/int
 const examples = await (await fetch(`${base}/library/examples/flows/@internetdata/node-red-internetdata/`)).json();
 assert.deepEqual(examples.map((example) => example.fn).sort(), process.argv.slice(3).sort());
 console.log(`${calls.length} lookups, at most ${most} at once`);
+// The requests a redeploy left unanswered would hold this open.
+process.exit(0);
