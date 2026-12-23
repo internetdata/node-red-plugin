@@ -42,7 +42,7 @@ Each reads `msg.payload` and puts the answer in its place. **Look up** and **Ans
 }
 ```
 
-The answer is the API's own JSON, and [its reference](https://docs.internetdata.io/api) lists every field. A field your plan leaves out is absent, never `false`. The [pricing page](https://internetdata.io/pricing?utm_source=readme&utm_medium=referral&utm_campaign=node-red-plugin) says which plan answers what, at the volume you need.
+The answer is the API's own JSON, and [its reference](https://docs.internetdata.io/api?utm_source=readme&utm_medium=referral&utm_campaign=node-red-plugin) lists every field. A field your plan leaves out is absent, never `false`. The [pricing page](https://internetdata.io/pricing?utm_source=readme&utm_medium=referral&utm_campaign=node-red-plugin) says which plan answers what, at the volume you need.
 
 A list is one batch, and its answer a list in the same order, where an address that couldn't be looked up has an `error`. When a lookup fails, no message goes on and a **Catch** node gets the error, so catch it where the flow must carry on.
 
