@@ -1,0 +1,93 @@
+[
+    {
+        "id": "internetdata-list",
+        "type": "tab",
+        "label": "A list",
+        "disabled": false,
+        "info": "One message with a list of addresses is one batch, and its answer a list in the same order. Lists take a paid plan: with a free key, put the Split node before the lookup instead."
+    },
+    {
+        "id": "node-in-list",
+        "type": "inject",
+        "name": "Three addresses",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "[\"8.8.8.8\",\"185.65.134.1\",\"171.25.193.25\"]",
+        "payloadType": "json",
+        "x": 150,
+        "y": 80,
+        "wires": [
+            [
+                "node-list"
+            ]
+        ],
+        "z": "internetdata-list"
+    },
+    {
+        "id": "node-list",
+        "type": "internetdata-ip",
+        "name": "",
+        "service": "internetdata-key",
+        "property": "payload",
+        "propertyType": "msg",
+        "target": "payload",
+        "x": 340,
+        "y": 80,
+        "wires": [
+            [
+                "node-split"
+            ]
+        ],
+        "z": "internetdata-list"
+    },
+    {
+        "id": "node-split",
+        "type": "split",
+        "name": "",
+        "splt": "\\n",
+        "spltType": "str",
+        "arraySplt": 1,
+        "arraySpltType": "len",
+        "stream": false,
+        "addname": "",
+        "property": "payload",
+        "x": 510,
+        "y": 80,
+        "wires": [
+            [
+                "node-out-list"
+            ]
+        ],
+        "z": "internetdata-list"
+    },
+    {
+        "id": "node-out-list",
+        "type": "debug",
+        "name": "Each address",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 690,
+        "y": 80,
+        "wires": [],
+        "z": "internetdata-list"
+    },
+    {
+        "id": "internetdata-key",
+        "type": "internetdata-config",
+        "name": "InternetData key"
+    }
+]

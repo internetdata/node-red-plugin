@@ -1,0 +1,48 @@
+{
+  "name": "@internetdata/node-red-internetdata",
+  "version": "1.0.0",
+  "description": "Look up an IP address, an AS or a domain in a Node-RED flow: country, network, company, and whether it's a VPN, a proxy or a Tor node.",
+  "keywords": [
+    "node-red",
+    "internetdata",
+    "ip-lookup",
+    "ip-geolocation",
+    "vpn-detection",
+    "asn",
+    "domain",
+    "threat-intelligence"
+  ],
+  "homepage": "https://internetdata.io",
+  "bugs": {
+    "url": "https://github.com/internetdata/node-red-plugin/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/internetdata/node-red-plugin.git"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "InternetData",
+    "email": "support@internetdata.io",
+    "url": "https://internetdata.io"
+  },
+  "files": [
+    "nodes",
+    "examples"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@internetdata/internetdata": "^3.6.2"
+  },
+  "node-red": {
+    "version": ">=4.0.0",
+    "nodes": {
+      "internetdata": "nodes/internetdata.js"
+    }
+  }
+}

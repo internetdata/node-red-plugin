@@ -1,0 +1,223 @@
+[
+    {
+        "id": "internetdata-look-up",
+        "type": "tab",
+        "label": "Look up",
+        "disabled": false,
+        "info": "Open each lookup node once and add your InternetData key, then press the buttons on the left."
+    },
+    {
+        "id": "node-in-ip",
+        "type": "inject",
+        "name": "185.65.134.1",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "185.65.134.1",
+        "payloadType": "str",
+        "x": 140,
+        "y": 80,
+        "wires": [
+            [
+                "node-ip"
+            ]
+        ],
+        "z": "internetdata-look-up"
+    },
+    {
+        "id": "node-ip",
+        "type": "internetdata-ip",
+        "name": "",
+        "service": "internetdata-key",
+        "property": "payload",
+        "propertyType": "msg",
+        "target": "payload",
+        "x": 330,
+        "y": 80,
+        "wires": [
+            [
+                "node-out-ip"
+            ]
+        ],
+        "z": "internetdata-look-up"
+    },
+    {
+        "id": "node-out-ip",
+        "type": "debug",
+        "name": "Address",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 520,
+        "y": 80,
+        "wires": [],
+        "z": "internetdata-look-up"
+    },
+    {
+        "id": "node-in-asn",
+        "type": "inject",
+        "name": "AS15169",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "AS15169",
+        "payloadType": "str",
+        "x": 140,
+        "y": 140,
+        "wires": [
+            [
+                "node-asn"
+            ]
+        ],
+        "z": "internetdata-look-up"
+    },
+    {
+        "id": "node-asn",
+        "type": "internetdata-asn",
+        "name": "",
+        "service": "internetdata-key",
+        "property": "payload",
+        "propertyType": "msg",
+        "target": "payload",
+        "x": 330,
+        "y": 140,
+        "wires": [
+            [
+                "node-out-asn"
+            ]
+        ],
+        "z": "internetdata-look-up"
+    },
+    {
+        "id": "node-out-asn",
+        "type": "debug",
+        "name": "Network",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 520,
+        "y": 140,
+        "wires": [],
+        "z": "internetdata-look-up"
+    },
+    {
+        "id": "node-in-domain",
+        "type": "inject",
+        "name": "github.com",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "github.com",
+        "payloadType": "str",
+        "x": 140,
+        "y": 200,
+        "wires": [
+            [
+                "node-domain"
+            ]
+        ],
+        "z": "internetdata-look-up"
+    },
+    {
+        "id": "node-domain",
+        "type": "internetdata-domain",
+        "name": "",
+        "service": "internetdata-key",
+        "property": "payload",
+        "propertyType": "msg",
+        "target": "payload",
+        "x": 330,
+        "y": 200,
+        "wires": [
+            [
+                "node-out-domain"
+            ]
+        ],
+        "z": "internetdata-look-up"
+    },
+    {
+        "id": "node-out-domain",
+        "type": "debug",
+        "name": "Domain",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 520,
+        "y": 200,
+        "wires": [],
+        "z": "internetdata-look-up"
+    },
+    {
+        "id": "node-catch",
+        "type": "catch",
+        "name": "A lookup that failed",
+        "scope": null,
+        "uncaught": false,
+        "x": 160,
+        "y": 280,
+        "wires": [
+            [
+                "node-out-error"
+            ]
+        ],
+        "z": "internetdata-look-up"
+    },
+    {
+        "id": "node-out-error",
+        "type": "debug",
+        "name": "Why",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "error.message",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 520,
+        "y": 280,
+        "wires": [],
+        "z": "internetdata-look-up"
+    },
+    {
+        "id": "internetdata-key",
+        "type": "internetdata-config",
+        "name": "InternetData key"
+    }
+]

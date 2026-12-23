@@ -1,0 +1,168 @@
+[
+    {
+        "id": "internetdata-visitors",
+        "type": "tab",
+        "label": "Visitors",
+        "disabled": false,
+        "info": "Serves /hello to everyone but visitors on Tor or a VPN, and says which country they come from. A visitor whose lookup fails is let through. The Tor flag comes with a free key, and the VPN flag with a paid plan."
+    },
+    {
+        "id": "node-visit",
+        "type": "http in",
+        "name": "",
+        "url": "/hello",
+        "method": "get",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 110,
+        "y": 100,
+        "wires": [
+            [
+                "node-visitor"
+            ]
+        ],
+        "z": "internetdata-visitors"
+    },
+    {
+        "id": "node-visitor",
+        "type": "internetdata-ip",
+        "name": "Who is it?",
+        "service": "internetdata-key",
+        "property": "req.ip",
+        "propertyType": "msg",
+        "target": "visitor",
+        "x": 290,
+        "y": 100,
+        "wires": [
+            [
+                "node-rules"
+            ]
+        ],
+        "z": "internetdata-visitors"
+    },
+    {
+        "id": "node-rules",
+        "type": "switch",
+        "name": "On Tor or a VPN?",
+        "property": "visitor.is_tor or visitor.is_vpn",
+        "propertyType": "jsonata",
+        "rules": [
+            {
+                "t": "true"
+            },
+            {
+                "t": "else"
+            }
+        ],
+        "checkall": "false",
+        "repair": false,
+        "outputs": 2,
+        "x": 490,
+        "y": 100,
+        "wires": [
+            [
+                "node-refuse"
+            ],
+            [
+                "node-greet"
+            ]
+        ],
+        "z": "internetdata-visitors"
+    },
+    {
+        "id": "node-refuse",
+        "type": "change",
+        "name": "Refuse",
+        "rules": [
+            {
+                "t": "set",
+                "p": "statusCode",
+                "pt": "msg",
+                "to": "403",
+                "tot": "num"
+            },
+            {
+                "t": "set",
+                "p": "payload",
+                "pt": "msg",
+                "to": "This site doesn't accept connections through Tor or a VPN.",
+                "tot": "str"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 690,
+        "y": 60,
+        "wires": [
+            [
+                "node-answer"
+            ]
+        ],
+        "z": "internetdata-visitors"
+    },
+    {
+        "id": "node-greet",
+        "type": "change",
+        "name": "Greet",
+        "rules": [
+            {
+                "t": "set",
+                "p": "payload",
+                "pt": "msg",
+                "to": "'Hello' & (visitor.location.country_name ? ' from ' & visitor.location.country_name : '') & '!'",
+                "tot": "jsonata"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 690,
+        "y": 140,
+        "wires": [
+            [
+                "node-answer"
+            ]
+        ],
+        "z": "internetdata-visitors"
+    },
+    {
+        "id": "node-answer",
+        "type": "http response",
+        "name": "",
+        "statusCode": "",
+        "headers": {
+            "cache-control": "no-store"
+        },
+        "x": 860,
+        "y": 100,
+        "wires": [],
+        "z": "internetdata-visitors"
+    },
+    {
+        "id": "node-failed",
+        "type": "catch",
+        "name": "The lookup failed",
+        "scope": [
+            "node-visitor"
+        ],
+        "uncaught": false,
+        "x": 480,
+        "y": 200,
+        "wires": [
+            [
+                "node-greet"
+            ]
+        ],
+        "z": "internetdata-visitors"
+    },
+    {
+        "id": "internetdata-key",
+        "type": "internetdata-config",
+        "name": "InternetData key"
+    }
+]

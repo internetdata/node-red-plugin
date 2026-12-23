@@ -1,0 +1,185 @@
+<script type="text/html" data-template-name="internetdata-config">
+    <div class="form-row">
+        <label for="node-config-input-name"><i class="fa fa-tag"></i> Name</label>
+        <input type="text" id="node-config-input-name" placeholder="Name">
+    </div>
+    <div class="form-row">
+        <label for="node-config-input-apiKey"><i class="fa fa-key"></i> API key</label>
+        <input type="password" id="node-config-input-apiKey">
+    </div>
+    <div class="form-tips">Create a free key, with no card, in the
+        <a href="https://app.internetdata.io/api/keys" target="_blank" rel="noopener">InternetData console</a>.</div>
+</script>
+
+<script type="text/html" data-help-name="internetdata-config">
+    <p>An InternetData API key, which the lookup nodes share.</p>
+    <p>Create a free one, with no card, in the
+    <a href="https://app.internetdata.io/api/keys">InternetData console</a>. A
+    <a href="https://internetdata.io/pricing">paid plan</a>, at the volume you need, answers more fields.</p>
+    <p>To keep the key out of your flows, set it to <code>${INTERNETDATA_API_KEY}</code> and give Node-RED that
+    environment variable.</p>
+</script>
+
+<script type="text/html" data-template-name="internetdata-ip">
+    <div class="form-row">
+        <label for="node-input-name"><i class="fa fa-tag"></i> Name</label>
+        <input type="text" id="node-input-name" placeholder="Name">
+    </div>
+    <div class="form-row">
+        <label for="node-input-service"><i class="fa fa-key"></i> Key</label>
+        <input type="text" id="node-input-service">
+    </div>
+    <div class="form-row">
+        <label for="node-input-property"><i class="fa fa-search"></i> Look up</label>
+        <input type="text" id="node-input-property" style="width: 70%;">
+        <input type="hidden" id="node-input-propertyType">
+    </div>
+    <div class="form-row">
+        <label for="node-input-target"><i class="fa fa-sign-out"></i> Answer in</label>
+        <input type="text" id="node-input-target" style="width: 70%;">
+    </div>
+</script>
+
+<script type="text/html" data-help-name="internetdata-ip">
+    <p>Looks up an IP address with InternetData.</p>
+    <h3>Inputs</h3>
+    <p>An address, such as <code>8.8.8.8</code> or <code>2001:4860:4860::8888</code>, or a list of them, which takes a
+    paid plan and answers with a list in the same order. By default the node reads <code>msg.payload</code>.</p>
+    <h3>Outputs</h3>
+    <p>The API's answer, as an object. <code>location.country</code>, <code>asn.asn</code>, <code>asn.name</code>,
+    <code>hostname</code>, <code>is_tor</code> and <code>is_relay</code> come with a free key. A paid plan adds the
+    city, the company, <code>is_vpn</code>, <code>is_hosting</code>, the proxy flags and more. A field your plan leaves
+    out is absent, never <code>false</code>.</p>
+    <p>By default the answer replaces <code>msg.payload</code>. To keep that, set <b>Answer in</b> to something else,
+    such as <code>msg.internetdata</code>.</p>
+    <h3>Details</h3>
+    <p>A lookup that fails sends no message, and a <b>Catch</b> node gets the error.</p>
+    <h3>References</h3>
+    <ul>
+        <li><a href="https://docs.internetdata.io/api">Every field of the answer</a></li>
+        <li><a href="https://github.com/internetdata/node-red-plugin">This node on GitHub</a></li>
+    </ul>
+</script>
+
+<script type="text/html" data-template-name="internetdata-asn">
+    <div class="form-row">
+        <label for="node-input-name"><i class="fa fa-tag"></i> Name</label>
+        <input type="text" id="node-input-name" placeholder="Name">
+    </div>
+    <div class="form-row">
+        <label for="node-input-service"><i class="fa fa-key"></i> Key</label>
+        <input type="text" id="node-input-service">
+    </div>
+    <div class="form-row">
+        <label for="node-input-property"><i class="fa fa-search"></i> Look up</label>
+        <input type="text" id="node-input-property" style="width: 70%;">
+        <input type="hidden" id="node-input-propertyType">
+    </div>
+    <div class="form-row">
+        <label for="node-input-target"><i class="fa fa-sign-out"></i> Answer in</label>
+        <input type="text" id="node-input-target" style="width: 70%;">
+    </div>
+</script>
+
+<script type="text/html" data-help-name="internetdata-asn">
+    <p>Looks up an AS with InternetData.</p>
+    <h3>Inputs</h3>
+    <p>An AS number, as <code>15169</code> or <code>AS15169</code>. By default the node reads
+    <code>msg.payload</code>.</p>
+    <h3>Outputs</h3>
+    <p>The API's answer, as an object: the AS's name, country, registry and allocation date with a free key, and its
+    type, prefixes, peers and upstreams with a paid plan.</p>
+    <p>By default the answer replaces <code>msg.payload</code>. To keep that, set <b>Answer in</b> to something else,
+    such as <code>msg.internetdata</code>.</p>
+    <h3>Details</h3>
+    <p>A lookup that fails sends no message, and a <b>Catch</b> node gets the error.</p>
+    <h3>References</h3>
+    <ul>
+        <li><a href="https://docs.internetdata.io/api">Every field of the answer</a></li>
+        <li><a href="https://github.com/internetdata/node-red-plugin">This node on GitHub</a></li>
+    </ul>
+</script>
+
+<script type="text/html" data-template-name="internetdata-domain">
+    <div class="form-row">
+        <label for="node-input-name"><i class="fa fa-tag"></i> Name</label>
+        <input type="text" id="node-input-name" placeholder="Name">
+    </div>
+    <div class="form-row">
+        <label for="node-input-service"><i class="fa fa-key"></i> Key</label>
+        <input type="text" id="node-input-service">
+    </div>
+    <div class="form-row">
+        <label for="node-input-property"><i class="fa fa-search"></i> Look up</label>
+        <input type="text" id="node-input-property" style="width: 70%;">
+        <input type="hidden" id="node-input-propertyType">
+    </div>
+    <div class="form-row">
+        <label for="node-input-target"><i class="fa fa-sign-out"></i> Answer in</label>
+        <input type="text" id="node-input-target" style="width: 70%;">
+    </div>
+</script>
+
+<script type="text/html" data-help-name="internetdata-domain">
+    <p>Looks up a domain with InternetData.</p>
+    <h3>Inputs</h3>
+    <p>A domain, as <code>example.com</code>. By default the node reads <code>msg.payload</code>.</p>
+    <h3>Outputs</h3>
+    <p>The API's answer, as an object: whether the domain is registered and which DNS records it has with a free key,
+    and the records themselves, the networks behind them and whether it's a disposable email domain with a paid
+    plan.</p>
+    <p>By default the answer replaces <code>msg.payload</code>. To keep that, set <b>Answer in</b> to something else,
+    such as <code>msg.internetdata</code>.</p>
+    <h3>Details</h3>
+    <p>A lookup that fails sends no message, and a <b>Catch</b> node gets the error.</p>
+    <h3>References</h3>
+    <ul>
+        <li><a href="https://docs.internetdata.io/api">Every field of the answer</a></li>
+        <li><a href="https://github.com/internetdata/node-red-plugin">This node on GitHub</a></li>
+    </ul>
+</script>
+
+<script type="text/javascript">
+    (function () {
+        RED.nodes.registerType('internetdata-config', {
+            category: 'config',
+            defaults: { name: { value: '' } },
+            credentials: { apiKey: { type: 'password' } },
+            label: function () {
+                return this.name || 'InternetData key';
+            },
+        });
+
+        ['ip', 'asn', 'domain'].forEach(function (kind) {
+            RED.nodes.registerType('internetdata-' + kind, {
+                category: 'network',
+                color: '#8fb4ff',
+                defaults: {
+                    name: { value: '' },
+                    service: { type: 'internetdata-config', required: true },
+                    property: { value: 'payload', required: true },
+                    propertyType: { value: 'msg' },
+                    target: { value: 'payload', required: true },
+                },
+                inputs: 1,
+                outputs: 1,
+                icon: 'internetdata.svg',
+                paletteLabel: kind + ' lookup',
+                label: function () {
+                    return this.name || kind + ' lookup';
+                },
+                labelStyle: function () {
+                    return this.name ? 'node_label_italic' : '';
+                },
+                oneditprepare: function () {
+                    $('#node-input-property').typedInput({
+                        default: 'msg',
+                        types: ['msg', 'flow', 'global', 'str', 'jsonata', 'env'],
+                        typeField: '#node-input-propertyType',
+                    });
+                    $('#node-input-target').typedInput({ default: 'msg', types: ['msg'] });
+                },
+            });
+        });
+    }());
+</script>
