@@ -1,6 +1,6 @@
 {
   "name": "@internetdata/node-red-internetdata",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Look up an IP address, an AS or a domain in a Node-RED flow: country, network, company, and whether it's a VPN, a proxy or a Tor node.",
   "keywords": [
     "node-red",
