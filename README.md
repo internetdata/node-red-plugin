@@ -51,12 +51,12 @@ A list is one batch, and its answer a list in the same order, where an address t
 **Import** > **Examples** in Node-RED's menu has three:
 
 - **Look up an address, a network and a domain** runs each node at the press of a button.
-- **Refuse visitors on Tor or a VPN** is the flow in the picture. It serves a page to everyone else, and to a visitor whose lookup failed. Behind a proxy, set `httpServerOptions: { 'trust proxy': 'loopback, uniquelocal' }` in `settings.js`, so `msg.req.ip` is the visitor's address and not the proxy's.
+- **Refuse visitors on Tor or a VPN** is the flow in the picture. It serves a page to everyone else, and to a visitor whose lookup failed. It refuses a private address, since nothing is known of one, so opening it from your own network shows you that page. If everybody gets it, there's a proxy in front of Node-RED, and `msg.req.ip` is the proxy's address and not the visitor's. Set `httpServerOptions: { 'trust proxy': 'loopback, uniquelocal' }` in `settings.js`, which trusts a proxy on the same machine or your own network.
 - **Look up a list of addresses** sends one batch, on a paid plan.
 
 ## Costs and failures
 
-Each lookup counts against your organization's quota. The nodes that share a key keep an address's answer for an hour, so asking again within it costs nothing, and make at most ten lookups at once. A lookup that gets no answer in five seconds is tried once more, and then fails.
+Each lookup counts against your organization's quota. The nodes that share a key keep an address's answer for an hour, so asking again within it costs nothing, and make at most ten lookups at once. A lookup that gets no answer in five seconds is tried once more, and then fails. After three in a row that got no answer, nothing is asked for half a minute, so an outage doesn't hold everybody up. If the API says to wait, nothing is asked until then, for a minute at most.
 
 Node-RED keeps the key among your flow's credentials, out of what you export. To keep it out of that file too, set it to `${INTERNETDATA_API_KEY}` and give Node-RED that environment variable.
 

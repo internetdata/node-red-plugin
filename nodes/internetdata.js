@@ -7,6 +7,9 @@ const AT_ONCE = 10;
 // A flow can be holding a visitor's page meanwhile, so a lookup gets this long, twice at most. A list takes longer.
 const TIMEOUT_MS = 5_000;
 const BATCH_TIMEOUT_MS = 30_000;
+const REST_AFTER = 3;
+const REST_MS = 30_000;
+const LONGEST_REST_MS = 60_000;
 
 module.exports = (RED) => {
     /** An API key, and the client every lookup node that uses it shares, its answers included. */
@@ -14,24 +17,28 @@ module.exports = (RED) => {
         RED.nodes.createNode(this, config);
         const apiKey = (this.credentials?.apiKey ?? '').trim();
         const inTurn = gate(AT_ONCE);
+        const api = patience();
         let client;
-        /** Runs one lookup, `look` getting the client. */
-        this.look = async (look) => {
+        /** Runs one lookup of a node's, `look` getting the client and what a single lookup is asked through. */
+        this.look = async (node, look) => {
             if (apiKey === '') {
                 throw new Error('no API key: set one in the node\'s InternetData key');
             }
-            client ??= clientOf(apiKey, config.baseUrl);
+            client ??= clientOf(apiKey, config.baseUrl, api.fetch);
             const shared = await client;
-            return inTurn(() => look(shared));
+            return inTurn(() => look(shared, api.ask), node);
         };
+        /** Takes a node's own lookups out of the line. */
+        this.leave = (node, err) => inTurn.leave(node, err);
         // A redeploy stops the lookups still in line, which would spend the quota for no one.
         this.on('close', () => inTurn.stop(new Error('the flow was stopped before this lookup')));
     }
     RED.nodes.registerType('internetdata-config', Service, { credentials: { apiKey: { type: 'password' } } });
 
-    register('internetdata-ip', async (client, asked) => {
+    register('internetdata-ip', async (client, asked, ask) => {
         if (!Array.isArray(asked)) {
-            return (await client.lookup(textOf(asked, 'an IP address'))).raw;
+            const ip = textOf(asked, 'an IP address');
+            return (await ask(ip, () => client.lookup(ip))).raw;
         }
         const ips = asked.map((ip) => {
             try {
@@ -41,26 +48,32 @@ module.exports = (RED) => {
             }
         });
         const known = ips.filter((ip) => !(ip instanceof Error));
-        const answers = await client.lookupBatch(known, { timeoutMs: BATCH_TIMEOUT_MS });
+        const answers = await client.lookupBatch(known, { timeoutMs: BATCH_TIMEOUT_MS, retries: 1 });
         const found = ips.map((ip) => (ip instanceof Error ? ip : answers.get(ip)));
-        // One bad address leaves the rest their answers. All of them failing is the node's own failure.
-        if (found.length > 0 && found.every((answer) => answer instanceof Error)) {
-            throw found[0];
+        // One bad address leaves the rest their answers. All of them failing is the node's own failure, and so is a request
+        // that failed, though the SDK answers a private address without one.
+        const errors = found.filter((answer) => answer instanceof Error);
+        const failed = errors.find((err) => err.kind !== undefined && (err.kind !== 'bad_request' || err.status === 402));
+        const unasked = found.filter((answer) => answer.isBogon).length;
+        if (errors.length > 0 && errors.length + (failed ? unasked : 0) === found.length) {
+            throw failed ?? errors[0];
         }
         return found.map((answer, i) =>
             (answer instanceof Error ? { ip: asked[i], error: answer.message } : answer.raw));
     });
 
-    register('internetdata-asn', async (client, asked) => {
+    register('internetdata-asn', async (client, asked, ask) => {
         const written = textOf(asked, 'an AS number').replace(/^as/i, '');
         if (!/^\d+$/.test(written)) {
             throw new Error(`"${written}" is not an AS number like AS15169`);
         }
-        return (await client.lookupAsn(Number(written))).raw;
+        return (await ask(`AS${written}`, () => client.lookupAsn(Number(written)))).raw;
     });
 
-    register('internetdata-domain', async (client, asked) =>
-        (await client.lookupDomain(textOf(asked, 'a domain'))).raw);
+    register('internetdata-domain', async (client, asked, ask) => {
+        const domain = textOf(asked, 'a domain');
+        return (await ask(domain, () => client.lookupDomain(domain))).raw;
+    });
 
     function register(type, look) {
         RED.nodes.registerType(type, function Lookup(config) {
@@ -70,6 +83,7 @@ module.exports = (RED) => {
             let closed = false;
             this.on('close', () => {
                 closed = true;
+                service?.leave(this, new Error('the flow was stopped before this lookup'));
             });
             // After a redeploy the status is the new node's.
             const say = (status) => closed || this.status(status);
@@ -81,7 +95,7 @@ module.exports = (RED) => {
                         throw new Error('no InternetData key: choose or add one in the node');
                     }
                     const asked = await valueOf(this, config, msg);
-                    const answer = await service.look((client) => look(client, asked));
+                    const answer = await service.look(this, (client, ask) => look(client, asked, ask));
                     // A copy, since the client keeps the answer and a later node may change the message.
                     const target = config.target || 'payload';
                     if (RED.util.setMessageProperty(msg, target, RED.util.cloneMessage(answer), true) === false) {
@@ -108,19 +122,19 @@ module.exports = (RED) => {
     }
 };
 
-async function clientOf(apiKey, baseUrl) {
+async function clientOf(apiKey, baseUrl, send) {
     // The SDK is an ES module, which Node-RED's own loader can't require in every release of Node.js it runs on.
     const { InternetData } = await import('@internetdata/internetdata');
     return new InternetData({
         apiKey: apiKey,
         ...(baseUrl ? { baseUrl: baseUrl } : {}),
         timeoutMs: TIMEOUT_MS,
-        retries: 1,
+        retries: 0,
         fetch: (input, init) => {
             const request = new Request(input, init);
             const sdk = request.headers.get('user-agent');
             request.headers.set('user-agent', `internetdata-node-red/${version}${sdk === null ? '' : ` ${sdk}`}`);
-            return fetch(request);
+            return send(request);
         },
     });
 }
@@ -133,15 +147,19 @@ function textOf(value, what) {
     return text;
 }
 
-/** Lets `limit` tasks run at once, and the rest wait in line, until `stop(err)` sends those away. */
+/** Lets `limit` tasks run at once, and the rest wait in line, until the node that sent them, or the key's own, closes. */
 function gate(limit) {
     const waiting = [];
     let running = 0;
-    const inTurn = async (task) => {
+    let over = null;
+    const inTurn = async (task, owner) => {
+        if (over !== null) {
+            throw over;
+        }
         if (running < limit) {
             running++;
         } else {
-            await new Promise((resolve, reject) => waiting.push({ go: resolve, leave: reject }));
+            await new Promise((resolve, reject) => waiting.push({ owner: owner, go: resolve, leave: reject }));
         }
         try {
             return await task();
@@ -154,6 +172,85 @@ function gate(limit) {
             }
         }
     };
-    inTurn.stop = (err) => waiting.splice(0).forEach((one) => one.leave(err));
+    inTurn.leave = (owner, err) => {
+        const left = waiting.filter((one) => one.owner === owner);
+        const others = waiting.filter((one) => one.owner !== owner);
+        waiting.splice(0, waiting.length, ...others);
+        left.forEach((one) => one.leave(err));
+    };
+    inTurn.stop = (err) => {
+        over = err;
+        waiting.splice(0).forEach((one) => one.leave(err));
+    };
     return inTurn;
+}
+
+/**
+ * Asks once more where that may help, and then gives up: the SDK would wait as long as a `Retry-After` says. After three
+ * lookups in a row without an answer, or one told to wait, it sends none for a while, so that nobody waits out an outage.
+ */
+function patience() {
+    const unanswered = new Set();
+    let until = 0;
+    let why;
+    const rest = (ms, err) => {
+        until = performance.now() + ms;
+        why = err;
+        unanswered.clear();
+    };
+    const resting = () => performance.now() < until;
+    return {
+        fetch: async (request) => {
+            if (resting()) {
+                throw why;
+            }
+            const res = await fetch(request);
+            // An API that stalls halfway hasn't answered, so the whole of it is read first.
+            await res.clone().arrayBuffer();
+            if (res.status < 500 && res.status !== 429) {
+                unanswered.clear();
+            }
+            return res;
+        },
+        ask: async (what, look) => {
+            for (let tries = 1; ; tries++) {
+                try {
+                    return await within(TIMEOUT_MS + 1000, look());
+                } catch (err) {
+                    if (!err.retryable) {
+                        throw err;
+                    }
+                    if (resting()) {
+                        throw why;
+                    }
+                    const wait = (err.retryAfterSeconds ?? 1) * 1000;
+                    if (tries === 1 && wait <= 1000) {
+                        await new Promise((resolve) => setTimeout(resolve, wait));
+                        continue;
+                    }
+                    // By what was asked, since one address the API has no answer for is no outage.
+                    unanswered.add(what);
+                    if (err.kind === 'rate_limited') {
+                        rest(Math.min(wait, LONGEST_REST_MS), err);
+                    } else if (unanswered.size >= REST_AFTER) {
+                        rest(REST_MS, err);
+                    }
+                    throw err;
+                }
+            }
+        },
+    };
+}
+
+/** A lookup of an address that a list is asking for already waits for the list, which may take a minute. */
+async function within(ms, answer) {
+    let timer;
+    const late = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`no answer within ${ms / 1000} seconds`)), ms);
+    });
+    try {
+        return await Promise.race([answer, late]);
+    } finally {
+        clearTimeout(timer);
+    }
 }

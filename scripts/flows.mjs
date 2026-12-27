@@ -22,6 +22,7 @@ key('free', 'free');
 key('paid', 'paid');
 key('wrong', 'no-such-key');
 key('from-env', '${TEST_KEY}');
+key('stalled', 'free');
 key('empty', '');
 
 flows.push({ id: 'tests', type: 'tab', label: 'Tests' });
@@ -41,6 +42,7 @@ route('ip-wrong', 'ip', 'wrong');
 route('ip-empty', 'ip', 'empty');
 route('ip-none', 'ip', 'gone');
 route('ip-env', 'ip', 'from-env');
+route('ip-stalled', 'ip', 'stalled');
 route('asn', 'asn', 'free');
 route('domain', 'domain', 'free');
 route('beside', 'ip', 'free', { target: 'payload.internetdata' });
