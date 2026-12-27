@@ -24,6 +24,9 @@ key('wrong', 'no-such-key');
 key('from-env', '${TEST_KEY}');
 key('stalled', 'free');
 key('empty', '');
+key('html', 'free');
+key('list-wait', 'paid');
+key('list-out', 'paid');
 
 flows.push({ id: 'tests', type: 'tab', label: 'Tests' });
 const route = (name, kind, service, more = {}) => {
@@ -43,6 +46,9 @@ route('ip-empty', 'ip', 'empty');
 route('ip-none', 'ip', 'gone');
 route('ip-env', 'ip', 'from-env');
 route('ip-stalled', 'ip', 'stalled');
+route('ip-html', 'ip', 'html');
+route('list-wait', 'ip', 'list-wait');
+route('list-out', 'ip', 'list-out');
 route('asn', 'asn', 'free');
 route('domain', 'domain', 'free');
 route('beside', 'ip', 'free', { target: 'payload.internetdata' });

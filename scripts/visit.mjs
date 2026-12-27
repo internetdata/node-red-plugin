@@ -80,6 +80,32 @@ const stalled = Promise.all([1, 2, 3].map(async (i) => {
     return ask('ip-stalled', `45.43.0.${i}`);
 }));
 
+// Beside the rest as well: a page of a proxy's that says the API is down is no answer of its own.
+const isAsked = async (text) => (await api()).calls.some((call) => call.path.includes(text) || call.body.includes(text));
+const down = (async () => {
+    for (const i of [1, 2, 3]) {
+        await failure('ip-html', `45.45.0.${i}`);
+    }
+    await failure('ip-html', '45.45.0.4');
+    assert.ok(!await isAsked('45.45.0.4'), 'nothing is asked past the page that says the API is down');
+})();
+
+// A list told to come back in a minute isn't held for it either, and neither it nor the next asks until then.
+const listed = performance.now();
+assert.match(await failure('list-wait', ['45.44.0.1', '45.40.9.1']), /too many lists/);
+assert.match(await failure('list-wait', ['45.40.9.2', '45.40.9.3']), /too many lists/);
+assert.ok(performance.now() - listed < 1000, `held for ${Math.round(performance.now() - listed)} ms`);
+assert.ok(!await isAsked('45.40.9.2'), 'no list is asked for of an API that said to wait');
+// Three lists without an answer are an outage, too.
+for (const i of [1, 2, 3]) {
+    assert.match(await failure('list-out', [`45.44.1.${i}`, `45.40.8.${i}`]), /out of order/);
+}
+assert.match(await failure('list-out', ['45.40.9.4', '45.40.9.5']), /out of order/);
+assert.ok(!await isAsked('45.40.9.4'), 'no list is asked for of an API that is out of order');
+// An address's own error takes no other's answer along, a private one's included.
+const own = (await ask('ip-paid', ['192.168.1.1', '45.33.32.9'])).body;
+assert.deepEqual(own.map((one) => [one.ip, one.error ?? one.is_bogon]), [['192.168.1.1', true], ['45.33.32.9', 'no answer for this one']]);
+
 // An API that hangs holds a visitor for two short tries.
 const begun = performance.now();
 assert.deepEqual(await visit('45.33.32.99'), [200, 'Hello!']);
@@ -121,6 +147,7 @@ assert.ok(!(await api()).calls.some((call) => call.path === '/45.42.0.4'), 'noth
 assert.equal((await ask('ip-env', '8.8.8.8')).status, 200);
 assert.ok(performance.now() - resting < 500, `failed after ${Math.round(performance.now() - resting)} ms`);
 
+await down;
 assert.deepEqual((await stalled).map((one) => one.status), [500, 500, 500]);
 await failure('ip-stalled', '8.8.8.8');
 

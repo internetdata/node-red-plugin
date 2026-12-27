@@ -38,6 +38,13 @@ createServer(async (req, res) => {
         send(429, { error: 'too many at once' });
     } else if (path.startsWith('/45.42.')) {
         send(500, { error: 'out of order' });
+    } else if (path.startsWith('/45.45.')) {
+        res.writeHead(200, { 'content-type': 'text/html' }).end('<h1>We are down for maintenance</h1>');
+    } else if (path === '/batch' && body.includes('45.44.0.1"')) {
+        res.setHeader('retry-after', '60');
+        send(429, { error: 'too many lists at once' });
+    } else if (path === '/batch' && body.includes('45.44.1.')) {
+        send(500, { error: 'out of order' });
     } else if (path === '/batch') {
         const asked = JSON.parse(body).ips;
         send(req.headers.authorization === 'Bearer paid' ? 200 : 402, req.headers.authorization === 'Bearer paid'

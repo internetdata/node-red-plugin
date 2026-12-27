@@ -38,7 +38,7 @@ module.exports = (RED) => {
     register('internetdata-ip', async (client, asked, ask) => {
         if (!Array.isArray(asked)) {
             const ip = textOf(asked, 'an IP address');
-            return (await ask(ip, () => client.lookup(ip))).raw;
+            return (await ask(ip, () => client.lookup(ip), TIMEOUT_MS + 1000)).raw;
         }
         const ips = asked.map((ip) => {
             try {
@@ -48,12 +48,27 @@ module.exports = (RED) => {
             }
         });
         const known = ips.filter((ip) => !(ip instanceof Error));
-        const answers = await client.lookupBatch(known, { timeoutMs: BATCH_TIMEOUT_MS, retries: 1 });
+        let answers;
+        let failed;
+        try {
+            await ask(known.join(), async () => {
+                // Asked once more, it asks only for the addresses that got no answer: the client keeps the others'.
+                answers = await client.lookupBatch(known, { timeoutMs: BATCH_TIMEOUT_MS, retries: 0 });
+                const err = failedRequest(answers);
+                if (err !== undefined) {
+                    throw err;
+                }
+            }, null);
+        } catch (err) {
+            if (answers === undefined) {
+                throw err;
+            }
+            failed = err;
+        }
         const found = ips.map((ip) => (ip instanceof Error ? ip : answers.get(ip)));
         // One bad address leaves the rest their answers. All of them failing is the node's own failure, and so is a request
         // that failed, though the SDK answers a private address without one.
         const errors = found.filter((answer) => answer instanceof Error);
-        const failed = errors.find((err) => err.kind !== undefined && (err.kind !== 'bad_request' || err.status === 402));
         const unasked = found.filter((answer) => answer.isBogon).length;
         if (errors.length > 0 && errors.length + (failed ? unasked : 0) === found.length) {
             throw failed ?? errors[0];
@@ -67,12 +82,12 @@ module.exports = (RED) => {
         if (!/^\d+$/.test(written)) {
             throw new Error(`"${written}" is not an AS number like AS15169`);
         }
-        return (await ask(`AS${written}`, () => client.lookupAsn(Number(written)))).raw;
+        return (await ask(`AS${written}`, () => client.lookupAsn(Number(written)), TIMEOUT_MS + 1000)).raw;
     });
 
     register('internetdata-domain', async (client, asked, ask) => {
         const domain = textOf(asked, 'a domain');
-        return (await ask(domain, () => client.lookupDomain(domain))).raw;
+        return (await ask(domain, () => client.lookupDomain(domain), TIMEOUT_MS + 1000)).raw;
     });
 
     function register(type, look) {
@@ -205,17 +220,17 @@ function patience() {
                 throw why;
             }
             const res = await fetch(request);
-            // An API that stalls halfway hasn't answered, so the whole of it is read first.
-            await res.clone().arrayBuffer();
-            if (res.status < 500 && res.status !== 429) {
+            // An API that stalls halfway hasn't answered, nor has the page of a proxy in front of it, so all of it is read first.
+            const text = await res.clone().text();
+            if (res.status < 500 && res.status !== 429 && isJson(text)) {
                 unanswered.clear();
             }
             return res;
         },
-        ask: async (what, look) => {
+        ask: async (what, look, limitMs) => {
             for (let tries = 1; ; tries++) {
                 try {
-                    return await within(TIMEOUT_MS + 1000, look());
+                    return await (limitMs === null ? look() : within(limitMs, look()));
                 } catch (err) {
                     if (!err.retryable) {
                         throw err;
@@ -240,6 +255,35 @@ function patience() {
             }
         },
     };
+}
+
+/**
+ * The error of a list's request that failed. The SDK gives it to every address of that request, and an address's own error
+ * to that one alone, which is only ever the address's fault or the server's.
+ */
+function failedRequest(answers) {
+    const seen = new Set();
+    for (const answer of answers.values()) {
+        if (!(answer instanceof Error)) {
+            continue;
+        }
+        const isOwn = answer.kind === undefined || answer.kind === 'server_error'
+            || (answer.kind === 'bad_request' && answer.status !== 402);
+        if (!isOwn || seen.has(answer)) {
+            return answer;
+        }
+        seen.add(answer);
+    }
+    return undefined;
+}
+
+function isJson(text) {
+    try {
+        JSON.parse(text);
+        return true;
+    } catch {
+        return false;
+    }
 }
 
 /** A lookup of an address that a list is asking for already waits for the list, which may take a minute. */
