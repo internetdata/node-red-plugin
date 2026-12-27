@@ -2,6 +2,16 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.0.3 - 2026-12-27
+
+### Fixes
+
+- Fail a list at once when the API says to wait, where it hung for as long as it was told, and rest after three lists that got no answer ([`b8658fd`](https://github.com/internetdata/node-red-plugin/commit/b8658fd048ec6ca9a5f0b165d9d1434e1f13a293))
+- Rest for as long as the API last said, where a longer wait was dropped if the nodes were resting already ([`366bcfc`](https://github.com/internetdata/node-red-plugin/commit/366bcfc4fc9f3b62e9a56e9c734d0a650641da7b))
+- Keep a list's other answers when one address has an error of its own beside a private one ([`b8658fd`](https://github.com/internetdata/node-red-plugin/commit/b8658fd048ec6ca9a5f0b165d9d1434e1f13a293))
+- Rest while a proxy's maintenance page answers for the API ([`b8658fd`](https://github.com/internetdata/node-red-plugin/commit/b8658fd048ec6ca9a5f0b165d9d1434e1f13a293))
+- README and the example: name a proxy in front of Node-RED before you rely on the flow. Behind a CDN it wasn't told about, the example lets everybody in, Tor included ([`b8efa44`](https://github.com/internetdata/node-red-plugin/commit/b8efa4425923c982c24a6b5397bac3b4ac7985f0))
+
 ## 1.0.2 - 2026-12-27
 
 ### Fixes
