@@ -4,7 +4,7 @@
         "type": "tab",
         "label": "Visitors",
         "disabled": false,
-        "info": "Serves /hello to everyone but visitors on Tor or a VPN, and says which country they come from. A visitor whose lookup fails is let through. A private address is refused, since nothing is known of it: yours, on your own network. If everybody is refused, there's a proxy in front of Node-RED: set httpServerOptions' trust proxy in settings.js, so that msg.req.ip is the visitor's address. The Tor flag comes with a free key, and the VPN flag with a paid plan."
+        "info": "Serves /hello to everyone but visitors on Tor or a VPN, and says which country they come from. A visitor whose lookup fails is let through. A private address is refused, since nothing is known of it: yours, on your own network. If a proxy is in front of Node-RED, set httpServerOptions' trust proxy in settings.js first. Until then msg.req.ip is the proxy's address: a private one is refused, and so is everybody, while a CDN's looks clean, and lets everybody in, Tor included. The Tor flag comes with a free key, and the VPN flag with a paid plan."
     },
     {
         "id": "node-visit",

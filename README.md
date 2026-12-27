@@ -51,7 +51,7 @@ A list is one batch, and its answer a list in the same order, where an address t
 **Import** > **Examples** in Node-RED's menu has three:
 
 - **Look up an address, a network and a domain** runs each node at the press of a button.
-- **Refuse visitors on Tor or a VPN** is the flow in the picture. It serves a page to everyone else, and to a visitor whose lookup failed. It refuses a private address, since nothing is known of one, so opening it from your own network shows you that page. If everybody gets it, there's a proxy in front of Node-RED, and `msg.req.ip` is the proxy's address and not the visitor's. Set `httpServerOptions: { 'trust proxy': 'loopback, uniquelocal' }` in `settings.js`, which trusts a proxy on the same machine or your own network.
+- **Refuse visitors on Tor or a VPN** is the flow in the picture. It serves a page to everyone else, and to a visitor whose lookup failed. If nginx, a CDN or another proxy is in front of Node-RED, name it before you rely on this flow: until you do, `msg.req.ip` is the proxy's address and not the visitor's. Set `httpServerOptions: { 'trust proxy': 'loopback, uniquelocal' }` in `settings.js`, which trusts a proxy on the same machine or your own network, or [name the addresses](https://docs.internetdata.io/get-started/visitor-address?utm_source=readme&utm_medium=referral&utm_campaign=node-red-plugin) of one elsewhere. A proxy on your own network is easy to notice, since the flow refuses private addresses and so refuses everybody. A CDN isn't: its address is a public one that looks clean, so everybody gets the page, Tor included.
 - **Look up a list of addresses** sends one batch, on a paid plan.
 
 ## Costs and failures
