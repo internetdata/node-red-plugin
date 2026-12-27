@@ -48,19 +48,21 @@ module.exports = (RED) => {
             }
         });
         const known = ips.filter((ip) => !(ip instanceof Error));
-        let answers;
+        const answers = new Map();
         let failed;
         try {
             await ask(known.join(), async () => {
-                // Asked once more, it asks only for the addresses that got no answer: the client keeps the others'.
-                answers = await client.lookupBatch(known, { timeoutMs: BATCH_TIMEOUT_MS, retries: 0 });
-                const err = failedRequest(answers);
+                // Asked once more, it asks only for the addresses that got no answer, since each one asked for is paid for.
+                const left = known.filter((ip) => !answers.has(ip) || answers.get(ip) instanceof Error);
+                const given = await client.lookupBatch(left, { timeoutMs: BATCH_TIMEOUT_MS, retries: 0 });
+                given.forEach((answer, ip) => answers.set(ip, answer));
+                const err = failedRequest(given);
                 if (err !== undefined) {
                     throw err;
                 }
             }, null);
         } catch (err) {
-            if (answers === undefined) {
+            if (answers.size === 0) {
                 throw err;
             }
             failed = err;
@@ -209,7 +211,7 @@ function patience() {
     let until = 0;
     let why;
     const rest = (ms, err) => {
-        until = performance.now() + ms;
+        until = Math.max(until, performance.now() + ms);
         why = err;
         unanswered.clear();
     };
@@ -235,10 +237,14 @@ function patience() {
                     if (!err.retryable) {
                         throw err;
                     }
+                    const wait = (err.retryAfterSeconds ?? 1) * 1000;
                     if (resting()) {
+                        // Asked before the rest began, and told to wait: it may be for longer than the rest.
+                        if (err.kind === 'rate_limited' && err !== why) {
+                            rest(Math.min(wait, LONGEST_REST_MS), err);
+                        }
                         throw why;
                     }
-                    const wait = (err.retryAfterSeconds ?? 1) * 1000;
                     if (tries === 1 && wait <= 1000) {
                         await new Promise((resolve) => setTimeout(resolve, wait));
                         continue;
