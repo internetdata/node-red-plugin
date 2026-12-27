@@ -4,7 +4,7 @@
         "type": "tab",
         "label": "Visitors",
         "disabled": false,
-        "info": "Serves /hello to everyone but visitors on Tor or a VPN, and says which country they come from. A visitor whose lookup fails is let through. The Tor flag comes with a free key, and the VPN flag with a paid plan."
+        "info": "Serves /hello to everyone but visitors on Tor or a VPN, and says which country they come from. A visitor whose lookup fails is let through. A private address is refused, since nothing is known of it: yours, on your own network. If everybody is refused, there's a proxy in front of Node-RED: set httpServerOptions' trust proxy in settings.js, so that msg.req.ip is the visitor's address. The Tor flag comes with a free key, and the VPN flag with a paid plan."
     },
     {
         "id": "node-visit",
@@ -44,7 +44,7 @@
         "id": "node-rules",
         "type": "switch",
         "name": "On Tor or a VPN?",
-        "property": "visitor.is_tor or visitor.is_vpn",
+        "property": "visitor.is_bogon or visitor.is_tor or visitor.is_vpn",
         "propertyType": "jsonata",
         "rules": [
             {
@@ -85,8 +85,8 @@
                 "t": "set",
                 "p": "payload",
                 "pt": "msg",
-                "to": "This site doesn't accept connections through Tor or a VPN.",
-                "tot": "str"
+                "to": "visitor.is_bogon ? \"This page sees a private address, and nothing is known of those. If visitors from the internet see this too, there's a proxy in front of Node-RED: set trust proxy in settings.js.\" : \"This site doesn't accept connections through Tor or a VPN.\"",
+                "tot": "jsonata"
             }
         ],
         "action": "",
