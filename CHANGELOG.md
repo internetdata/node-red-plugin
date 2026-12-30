@@ -2,6 +2,16 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.0.4 - 2026-12-30
+
+### Fixes
+
+- Ask for five lists at once at most. A list can take a minute, and ten of them kept a visitor's lookup waiting behind them ([`0a69153`](https://github.com/internetdata/node-red-plugin/commit/0a69153fa958b1485be75fe374445cf2c0011407))
+- Try a list again, and rest after three, when it needs one address alone and the API is down. The failure was taken for that address's own ([`0a69153`](https://github.com/internetdata/node-red-plugin/commit/0a69153fa958b1485be75fe374445cf2c0011407), [`3b1ea23`](https://github.com/internetdata/node-red-plugin/commit/3b1ea23889ac4090ba83eb4ef79ac94958e9aa25))
+- Fail a list that asks for one address beside a private one while the nodes rest, where it went on with an error inside it ([`3b1ea23`](https://github.com/internetdata/node-red-plugin/commit/3b1ea23889ac4090ba83eb4ef79ac94958e9aa25))
+- Say in the README that three different lookups without an answer make the nodes rest ([`0a69153`](https://github.com/internetdata/node-red-plugin/commit/0a69153fa958b1485be75fe374445cf2c0011407))
+- Take the InternetData library's 3.11.0 ([`0a69153`](https://github.com/internetdata/node-red-plugin/commit/0a69153fa958b1485be75fe374445cf2c0011407))
+
 ## 1.0.3 - 2026-12-27
 
 ### Fixes
