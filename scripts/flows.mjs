@@ -28,6 +28,7 @@ key('html', 'free');
 key('list-wait', 'paid');
 key('list-out', 'paid');
 key('list-one', 'paid');
+key('list-long', 'paid');
 key('list-slow', 'paid');
 
 flows.push({ id: 'tests', type: 'tab', label: 'Tests' });
@@ -52,6 +53,7 @@ route('ip-html', 'ip', 'html');
 route('list-wait', 'ip', 'list-wait');
 route('list-out', 'ip', 'list-out');
 route('list-one', 'ip', 'list-one');
+route('list-long', 'ip', 'list-long');
 route('list-slow', 'ip', 'list-slow');
 route('asn', 'asn', 'free');
 route('domain', 'domain', 'free');

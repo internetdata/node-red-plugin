@@ -119,12 +119,17 @@ for (const i of [6, 7, 8]) {
 assert.equal(await times('45.44.1.6"'), 2, 'a list of one address gets its second try');
 assert.match(await failure('list-one', ['45.40.9.6']), /out of order/);
 assert.ok(!await isAsked('45.40.9.6'), 'three lists of one address start the rest');
+assert.match(await failure('list-one', ['192.168.1.1', '45.40.9.7']), /out of order/, 'nor does a private address hide the rest');
+// What is left of a list past a thousand is a request of its own.
+await ask('list-long', [...Array.from({ length: 1000 }, (_, i) => `45.47.${i >> 8}.${i & 255}`), '45.44.1.9']);
+assert.equal(await times('45.44.1.9"'), 2, 'a list\'s last address gets its second try');
 
 // Lists that take long leave a visitor's lookup a place.
 const slow = Array.from({ length: 12 }, (_, i) => ask('list-slow', [`45.46.0.${i}`, `45.46.1.${i}`]));
 await new Promise((resolve) => setTimeout(resolve, 200));
 const quick = performance.now();
 assert.equal((await ask('list-slow', '45.40.6.1')).status, 200);
+assert.deepEqual((await ask('list-slow', [])).body, []);
 assert.ok(performance.now() - quick < 1500, `held for ${Math.round(performance.now() - quick)} ms behind the lists`);
 // The stand-in counts a list once it has answered it, after three seconds.
 await new Promise((resolve) => setTimeout(resolve, 3500 - (performance.now() - quick)));

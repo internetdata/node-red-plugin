@@ -14,7 +14,7 @@ const BATCH_TIMEOUT_MS = 30_000;
 const REST_AFTER = 3;
 const REST_MS = 30_000;
 const LONGEST_REST_MS = 60_000;
-// What became of the request a list is asked in, which its addresses' errors alone don't say.
+// Whether a list's request for one address alone failed, which that address's error doesn't say.
 const asking = new AsyncLocalStorage();
 
 module.exports = (RED) => {
@@ -65,10 +65,10 @@ module.exports = (RED) => {
             await ask(known.join(), async () => {
                 // Asked once more, it asks only for the addresses that got no answer, since each one asked for is paid for.
                 const left = known.filter((ip) => !answers.has(ip) || answers.get(ip) instanceof Error);
-                const request = { failed: false };
+                const request = { failedAlone: false };
                 const given = await asking.run(request, () => client.lookupBatch(left, { timeoutMs: BATCH_TIMEOUT_MS, retries: 0 }));
                 given.forEach((answer, ip) => answers.set(ip, answer));
-                const err = failedRequest(given, request.failed);
+                const err = failedRequest(given, request.failedAlone);
                 if (err !== undefined) {
                     throw err;
                 }
@@ -124,7 +124,7 @@ module.exports = (RED) => {
                         throw new Error('no InternetData key: choose or add one in the node');
                     }
                     const asked = await valueOf(this, config, msg);
-                    const answer = await service.look(this, Array.isArray(asked), (client, ask) => look(client, asked, ask));
+                    const answer = await service.look(this, Array.isArray(asked) && asked.length > 0, (client, ask) => look(client, asked, ask));
                     // A copy, since the client keeps the answer and a later node may change the message.
                     const target = config.target || 'payload';
                     if (RED.util.setMessageProperty(msg, target, RED.util.cloneMessage(answer), true) === false) {
@@ -230,16 +230,21 @@ function patience() {
     const resting = () => performance.now() < until;
     return {
         fetch: async (request) => {
+            const list = asking.getStore();
+            const isAlone = list !== undefined && (await request.clone().json()).ips.length === 1;
+            if (isAlone) {
+                list.failedAlone = true;
+            }
             if (resting()) {
                 throw why;
             }
-            const asked = asking.getStore() ?? {};
-            asked.failed = true;
             const res = await fetch(request);
             // An API that stalls halfway hasn't answered, nor has the page of a proxy in front of it, so all of it is read first.
             const text = await res.clone().text();
             if (res.status < 500 && res.status !== 429 && isJson(text)) {
-                asked.failed = false;
+                if (isAlone) {
+                    list.failedAlone = false;
+                }
                 unanswered.clear();
             }
             return res;
@@ -280,23 +285,25 @@ function patience() {
 
 /**
  * The error of a list's request that failed. The SDK gives it to every address of that request, and an address's own error
- * to that one alone, which is only ever the address's fault or the server's. `failed` tells the two apart for a request of
- * one address.
+ * to that one alone, which is only ever the address's fault or the server's. `failedAlone` tells the two apart for a request
+ * of one address, the only one or what is left of a list past a thousand.
  */
-function failedRequest(answers, failed) {
+function failedRequest(answers, failedAlone) {
     const seen = new Set();
+    let last;
     for (const answer of answers.values()) {
         if (!(answer instanceof Error)) {
             continue;
         }
-        const isOwn = answer.kind === undefined || (answer.kind === 'server_error' && !failed)
+        const isOwn = answer.kind === undefined || answer.kind === 'server_error'
             || (answer.kind === 'bad_request' && answer.status !== 402);
         if (!isOwn || seen.has(answer)) {
             return answer;
         }
         seen.add(answer);
+        last = answer.kind === 'server_error' ? answer : last;
     }
-    return undefined;
+    return failedAlone ? last : undefined;
 }
 
 function isJson(text) {
