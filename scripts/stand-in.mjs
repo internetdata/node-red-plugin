@@ -25,7 +25,7 @@ createServer(async (req, res) => {
     for await (const chunk of req) {
         body += chunk;
     }
-    await new Promise((resolve) => setTimeout(resolve, path === '/45.33.32.99' ? 60_000 : (path.startsWith('/45.41.') ? 300 : 20)));
+    await new Promise((resolve) => setTimeout(resolve, path === '/45.33.32.99' ? 60_000 : (body.includes('45.46.') ? 3000 : (path.startsWith('/45.41.') ? 300 : 20))));
     running--;
     calls.push({ path: path, agent: req.headers['user-agent'], body: body });
     const send = (status, answer) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(answer));

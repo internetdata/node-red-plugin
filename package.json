@@ -37,7 +37,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@internetdata/internetdata": "^3.9.1"
+    "@internetdata/internetdata": "^3.11.0"
   },
   "node-red": {
     "version": ">=4.0.0",

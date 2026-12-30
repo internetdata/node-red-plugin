@@ -106,6 +106,32 @@ assert.ok(!await isAsked('45.40.9.4'), 'no list is asked for of an API that is o
 const own = (await ask('ip-paid', ['192.168.1.1', '45.33.32.9'])).body;
 assert.deepEqual(own.map((one) => [one.ip, one.error ?? one.is_bogon]), [['192.168.1.1', true], ['45.33.32.9', 'no answer for this one']]);
 
+// A list of one address is asked for once more when its request fails, and three of them are an outage as well. One the API
+// answers, with an error of the address's own, isn't.
+const times = async (text) => (await api()).calls.filter((call) => call.body.includes(text)).length;
+for (const i of [1, 2, 3]) {
+    assert.match(await failure('list-one', ['45.40.7.' + i]), /no answer for this one/);
+}
+assert.equal(await times('45.40.7.1"'), 1, 'an answered list is asked for once');
+for (const i of [6, 7, 8]) {
+    assert.match(await failure('list-one', [`45.44.1.${i}`]), /out of order/);
+}
+assert.equal(await times('45.44.1.6"'), 2, 'a list of one address gets its second try');
+assert.match(await failure('list-one', ['45.40.9.6']), /out of order/);
+assert.ok(!await isAsked('45.40.9.6'), 'three lists of one address start the rest');
+
+// Lists that take long leave a visitor's lookup a place.
+const slow = Array.from({ length: 12 }, (_, i) => ask('list-slow', [`45.46.0.${i}`, `45.46.1.${i}`]));
+await new Promise((resolve) => setTimeout(resolve, 200));
+const quick = performance.now();
+assert.equal((await ask('list-slow', '45.40.6.1')).status, 200);
+assert.ok(performance.now() - quick < 1500, `held for ${Math.round(performance.now() - quick)} ms behind the lists`);
+// The stand-in counts a list once it has answered it, after three seconds.
+await new Promise((resolve) => setTimeout(resolve, 3500 - (performance.now() - quick)));
+assert.equal(await times('45.46.0.'), 5, 'five lists at once');
+await Promise.all(slow);
+assert.equal(await times('45.46.0.'), 12, 'and the rest after them');
+
 // An API that hangs holds a visitor for two short tries.
 const begun = performance.now();
 assert.deepEqual(await visit('45.33.32.99'), [200, 'Hello!']);

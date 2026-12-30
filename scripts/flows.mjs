@@ -27,6 +27,8 @@ key('empty', '');
 key('html', 'free');
 key('list-wait', 'paid');
 key('list-out', 'paid');
+key('list-one', 'paid');
+key('list-slow', 'paid');
 
 flows.push({ id: 'tests', type: 'tab', label: 'Tests' });
 const route = (name, kind, service, more = {}) => {
@@ -49,6 +51,8 @@ route('ip-stalled', 'ip', 'stalled');
 route('ip-html', 'ip', 'html');
 route('list-wait', 'ip', 'list-wait');
 route('list-out', 'ip', 'list-out');
+route('list-one', 'ip', 'list-one');
+route('list-slow', 'ip', 'list-slow');
 route('asn', 'asn', 'free');
 route('domain', 'domain', 'free');
 route('beside', 'ip', 'free', { target: 'payload.internetdata' });

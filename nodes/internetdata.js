@@ -1,15 +1,21 @@
 'use strict';
 
+const { AsyncLocalStorage } = require('node:async_hooks');
+
 const { version } = require('../package.json');
 
 // How many lookups one key makes at once. A Split node can send a thousand messages in the same moment.
 const AT_ONCE = 10;
+// How many of those can be lists. One can take a minute, and a visitor's lookup would wait behind it.
+const LISTS_AT_ONCE = 5;
 // A flow can be holding a visitor's page meanwhile, so a lookup gets this long, twice at most. A list takes longer.
 const TIMEOUT_MS = 5_000;
 const BATCH_TIMEOUT_MS = 30_000;
 const REST_AFTER = 3;
 const REST_MS = 30_000;
 const LONGEST_REST_MS = 60_000;
+// What became of the request a list is asked in, which its addresses' errors alone don't say.
+const asking = new AsyncLocalStorage();
 
 module.exports = (RED) => {
     /** An API key, and the client every lookup node that uses it shares, its answers included. */
@@ -17,21 +23,26 @@ module.exports = (RED) => {
         RED.nodes.createNode(this, config);
         const apiKey = (this.credentials?.apiKey ?? '').trim();
         const inTurn = gate(AT_ONCE);
+        const listsInTurn = gate(LISTS_AT_ONCE);
         const api = patience();
         let client;
-        /** Runs one lookup of a node's, `look` getting the client and what a single lookup is asked through. */
-        this.look = async (node, look) => {
+        /** Runs one lookup of a node's, `look` getting the client and what it is asked through. */
+        this.look = async (node, isList, look) => {
             if (apiKey === '') {
                 throw new Error('no API key: set one in the node\'s InternetData key');
             }
             client ??= clientOf(apiKey, config.baseUrl, api.fetch);
             const shared = await client;
-            return inTurn(() => look(shared, api.ask), node);
+            const run = () => inTurn(() => look(shared, api.ask), node);
+            return isList ? listsInTurn(run, node) : run();
         };
         /** Takes a node's own lookups out of the line. */
-        this.leave = (node, err) => inTurn.leave(node, err);
+        this.leave = (node, err) => [listsInTurn, inTurn].forEach((line) => line.leave(node, err));
         // A redeploy stops the lookups still in line, which would spend the quota for no one.
-        this.on('close', () => inTurn.stop(new Error('the flow was stopped before this lookup')));
+        this.on('close', () => {
+            const err = new Error('the flow was stopped before this lookup');
+            [listsInTurn, inTurn].forEach((line) => line.stop(err));
+        });
     }
     RED.nodes.registerType('internetdata-config', Service, { credentials: { apiKey: { type: 'password' } } });
 
@@ -54,9 +65,10 @@ module.exports = (RED) => {
             await ask(known.join(), async () => {
                 // Asked once more, it asks only for the addresses that got no answer, since each one asked for is paid for.
                 const left = known.filter((ip) => !answers.has(ip) || answers.get(ip) instanceof Error);
-                const given = await client.lookupBatch(left, { timeoutMs: BATCH_TIMEOUT_MS, retries: 0 });
+                const request = { failed: false };
+                const given = await asking.run(request, () => client.lookupBatch(left, { timeoutMs: BATCH_TIMEOUT_MS, retries: 0 }));
                 given.forEach((answer, ip) => answers.set(ip, answer));
-                const err = failedRequest(given);
+                const err = failedRequest(given, request.failed);
                 if (err !== undefined) {
                     throw err;
                 }
@@ -112,7 +124,7 @@ module.exports = (RED) => {
                         throw new Error('no InternetData key: choose or add one in the node');
                     }
                     const asked = await valueOf(this, config, msg);
-                    const answer = await service.look(this, (client, ask) => look(client, asked, ask));
+                    const answer = await service.look(this, Array.isArray(asked), (client, ask) => look(client, asked, ask));
                     // A copy, since the client keeps the answer and a later node may change the message.
                     const target = config.target || 'payload';
                     if (RED.util.setMessageProperty(msg, target, RED.util.cloneMessage(answer), true) === false) {
@@ -221,10 +233,13 @@ function patience() {
             if (resting()) {
                 throw why;
             }
+            const asked = asking.getStore() ?? {};
+            asked.failed = true;
             const res = await fetch(request);
             // An API that stalls halfway hasn't answered, nor has the page of a proxy in front of it, so all of it is read first.
             const text = await res.clone().text();
             if (res.status < 500 && res.status !== 429 && isJson(text)) {
+                asked.failed = false;
                 unanswered.clear();
             }
             return res;
@@ -265,15 +280,16 @@ function patience() {
 
 /**
  * The error of a list's request that failed. The SDK gives it to every address of that request, and an address's own error
- * to that one alone, which is only ever the address's fault or the server's.
+ * to that one alone, which is only ever the address's fault or the server's. `failed` tells the two apart for a request of
+ * one address.
  */
-function failedRequest(answers) {
+function failedRequest(answers, failed) {
     const seen = new Set();
     for (const answer of answers.values()) {
         if (!(answer instanceof Error)) {
             continue;
         }
-        const isOwn = answer.kind === undefined || answer.kind === 'server_error'
+        const isOwn = answer.kind === undefined || (answer.kind === 'server_error' && !failed)
             || (answer.kind === 'bad_request' && answer.status !== 402);
         if (!isOwn || seen.has(answer)) {
             return answer;

@@ -56,7 +56,7 @@ A list is one batch, and its answer a list in the same order, where an address t
 
 ## Costs and failures
 
-Each lookup counts against your organization's quota. The nodes that share a key keep an address's answer for an hour, so asking again within it costs nothing, and make at most ten lookups at once. A lookup that gets no answer in five seconds is tried once more, and then fails. After three in a row that got no answer, nothing is asked for half a minute, so an outage doesn't hold everybody up. If the API says to wait, nothing is asked until then, for a minute at most.
+Each lookup counts against your organization's quota. The nodes that share a key keep an address's answer for an hour, so asking again within it costs nothing, and make at most ten lookups at once, five of them lists. A lookup that gets no answer in five seconds is tried once more, and then fails. After three different lookups in a row that got no answer, nothing is asked for half a minute, so an outage doesn't hold everybody up. If the API says to wait, nothing is asked until then, for a minute at most.
 
 Node-RED keeps the key among your flow's credentials, out of what you export. To keep it out of that file too, set it to `${INTERNETDATA_API_KEY}` and give Node-RED that environment variable.
 
